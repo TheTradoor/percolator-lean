@@ -20,7 +20,7 @@ open Percolator.Core.Proofs.Settle
 open Percolator.Core.Proofs.TradeStep (gap gap_eq feeOf priceDiff)
 open Percolator.Core.Proofs.TradeMoney (split_ok takenOff_ok pay_ok)
 open Percolator.Core.Proofs.TradeWorks Percolator.Core.Proofs.TradeFill Percolator.Core.Proofs.TradeReduces
-open Percolator.Core.Proofs.CreditSafe (shareNat fundsNat)
+open Percolator.Core.Proofs.CreditSafe (shareNat)
 open Percolator.Core.Proofs.TradeCredit (gainOf fill_credit)
 open Percolator.Core.Proofs.TradeEffects (heldOf position Sound)
 open Percolator.Core.Proofs.TradeSize (askedMargin move_runs fill_margins)
@@ -608,7 +608,7 @@ def sellerGain (m : Book) (a b : Position) : Nat := gainOf (pick b.long m.long.k
 /-- What a booked gain counts towards the initial margins, told before the fill: the share by the money that the market
     has now, of what it will owe after the booking. -/
 def creditBefore (t : Terms) (m : Book) (a b : Position) (gain : Nat) : Nat :=
-  if t.active then shareNat (fundsNat t.toTerms m.pool) gain
+  if t.active then shareNat m.pool.cash.toNat gain
     (m.pool.owed.toNat - a.unpaid.toNat - b.unpaid.toNat + buyerGain m a + sellerGain m a b)
   else 0
 
@@ -783,7 +783,7 @@ theorem single_works {t : Terms} {youngA youngB : Bool} {otherA otherB : UInt64}
   have debtB : tb.debt.toNat ≤ q.free.toNat := by omega
   have partA := partsA.parts.1
   have partB := partsB.parts.1
-  obtain ⟨gainA, gainB, ca, cb, eA', eB', hca, hcb, cA, cB⟩ := fill_credit whole owed (by omega)
+  obtain ⟨gainA, gainB, ca, cb, eA', eB', hca, hcb, cA, cB⟩ := fill_credit whole owed
   have sameA : gainA = buyerGain m a := eA'
   have sameB : gainB = sellerGain m a b := by rw [eB', sameA]; rfl
   subst sameA sameB

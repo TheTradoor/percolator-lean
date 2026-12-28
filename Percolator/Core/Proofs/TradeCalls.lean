@@ -254,9 +254,7 @@ theorem room {c : Chain} {pid dex a b p vault : Pubkey} {fills : List Fill} (san
     refine sum_mono fun l hl => ?_
     have m := (List.mem_filter.mp hl).1
     rw [Function.comp_apply, Proofs.Booked.owedBy_market (each l m).1, ite_eq_left rfl]
-    refine Nat.le_trans ?_ (show Positions.funds (marketAt c l.market) ≤ _ by
-      unfold Positions.funds
-      omega)
+    refine Nat.le_trans ?_ (show (marketAt c l.market).realizedPool.toNat ≤ _ by omega)
     unfold share
     split
     · exact Nat.div_le_of_le_mul (Nat.mul_le_mul (Proofs.PortfolioMoney.held sane isP m).1 (Nat.min_le_left ..))

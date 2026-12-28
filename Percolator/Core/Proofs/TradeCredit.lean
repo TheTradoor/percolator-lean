@@ -47,13 +47,11 @@ theorem book_trader {k : UInt64} {p p' : Pool} {x x' : Trader} {debt : UInt64}
 theorem fill_credit {t : Impl.TradeStep.Terms} {o : Order} {slot : UInt64} {m m' : Book} {a b a' b' : Position}
     {ta tb : Tally}
     (h : (fill t o slot m a b).eval = .ok (m', (a', ta), (b', tb)))
-    (owed : a.unpaid.toNat + b.unpaid.toNat ≤ m.pool.owed.toNat)
-    (money : m.pool.insurance.toNat + m.pool.cash.toNat + a.lock.toNat + ta.debt.toNat + b.lock.toNat +
-      tb.debt.toNat < 2 ^ 64) : ∃ gainA gainB ca cb,
+    (owed : a.unpaid.toNat + b.unpaid.toNat ≤ m.pool.owed.toNat) : ∃ gainA gainB ca cb,
     let kA := pick a.long m.long.k m.short.k
     let kB := pick b.long m.long.k m.short.k
     let after := m.pool.owed.toNat - a.unpaid.toNat - b.unpaid.toNat + gainA + gainB
-    let before (gain : Nat) := if t.active then shareNat (fundsNat t.toTerms m.pool) gain after else 0
+    let before (gain : Nat) := if t.active then shareNat m.pool.cash.toNat gain after else 0
     gainA = gainOf kA m.pool (asTrader a) ∧
     gainB = gainOf kB { m.pool with owed := UInt64.ofNat (m.pool.owed.toNat - a.unpaid.toNat + gainA) } (asTrader b) ∧
     (credit t.toTerms m'.pool a'.unpaid).eval = .ok ca ∧ (credit t.toTerms m'.pool b'.unpaid).eval = .ok cb ∧
@@ -76,8 +74,8 @@ theorem fill_credit {t : Impl.TradeStep.Terms} {o : Order} {slot : UInt64} {m m'
     have := g2.symm.trans h2
     simp only [Except.ok.injEq, Prod.mk.injEq] at this
     exact ⟨this.1, this.2.1⟩
-  obtain ⟨ca, hca, va⟩ := credit_after book (by dsimp only; omega) a'.unpaid
-  obtain ⟨cb, hcb, vb⟩ := credit_after book (by dsimp only; omega) b'.unpaid
+  obtain ⟨ca, hca, va⟩ := credit_works t.toTerms m'.pool a'.unpaid
+  obtain ⟨cb, hcb, vb⟩ := credit_works t.toTerms m'.pool b'.unpaid
   have ownedA : p3.owed = UInt64.ofNat (m.pool.owed.toNat - a.unpaid.toNat + a3.unpaid.toNat) := by
     have := p3.owed.toNat_lt
     have e : m.pool.owed.toNat - a.unpaid.toNat + a3.unpaid.toNat = p3.owed.toNat := by
@@ -113,8 +111,7 @@ theorem credit_le {t : Impl.TradeStep.Terms} {o : Order} {slot : UInt64} {m m' :
     {ta tb : Tally}
     (h : (fill t o slot m a b).eval = .ok (m', (a', ta), (b', tb)))
     (owed : a.unpaid.toNat + b.unpaid.toNat ≤ m.pool.owed.toNat)
-    (money : m.pool.insurance.toNat + m.pool.cash.toNat + a.lock.toNat + ta.debt.toNat + b.lock.toNat +
-      tb.debt.toNat < 2 ^ 64) {u c : UInt64} (of_ : u = a'.unpaid ∨ u = b'.unpaid)
+    {u c : UInt64} (of_ : u = a'.unpaid ∨ u = b'.unpaid)
     (hc : (credit t.toTerms m'.pool u).eval = .ok c) :
     c.toNat ≤ m'.pool.cash.toNat + m'.pool.insurance.toNat := by
   obtain ⟨_, _, x, y, _, _, _, _, _, -, -, -, -, -, -, book, -, -, -, -, -, -, pa, pb, -⟩ :=
@@ -140,17 +137,13 @@ theorem credit_le {t : Impl.TradeStep.Terms} {o : Order} {slot : UInt64} {m m' :
         omega
       · rw [eb, ey]
         omega
-  obtain ⟨c', hc', value⟩ := credit_after book (by dsimp only [asTrader]; omega) u
-  have same : c' = c := Except.ok.inj (hc'.symm.trans hc)
-  rw [same] at value
-  rw [value]
+  rw [credit_eq hc]
   split
-  · have share : shareNat (fundsNat t.toTerms m'.pool) u.toNat m'.pool.owed.toNat ≤
-        fundsNat t.toTerms m'.pool := by
+  · have share : shareNat m'.pool.cash.toNat u.toNat m'.pool.owed.toNat ≤
+        m'.pool.cash.toNat := by
       refine Nat.le_trans ?_ (Nat.min_le_left _ m'.pool.owed.toNat)
       exact Nat.div_le_of_le_mul (Nat.mul_le_mul_right _ within)
     refine Nat.le_trans share ?_
-    unfold fundsNat
     omega
   · exact Nat.zero_le _
 

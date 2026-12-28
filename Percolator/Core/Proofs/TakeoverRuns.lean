@@ -276,23 +276,6 @@ theorem smallest_some {t : Terms} {feeBps smallest : UInt64} {s : Side}
   · rw [greatest_toNat]
     exact Nat.le_max_left _ _
 
-/-- After a fill that books no debt, the credit of any gain can be computed. -/
-theorem credit_runs {t : Terms} {o : Order} {slot : UInt64} {buys : Bool} {m m' : Book} {x y x' y' : Position}
-    {fx fy gx px gy py : UInt64} {ax ay : Bool}
-    (h : (fillTaker buys t o slot m x y).eval = .ok (m', (x', ⟨0, fx, gx, px, ax⟩), (y', ⟨0, fy, gy, py, ay⟩)))
-    (money : m.pool.insurance.toNat + m.pool.cash.toNat + x.lock.toNat + y.lock.toNat < 2 ^ 64) (u : UInt64) :
-    ∃ credit, (Impl.Settle.credit t.toTerms m'.pool u).eval = .ok credit := by
-  have z : (0 : UInt64).toNat = 0 := rfl
-  simp only [fillTaker_eq, Scalar.eval_ok_bind, Scalar.eval_ok_pure, Prod.mk.injEq] at h
-  obtain ⟨⟨m1, a, b⟩, h, rfl, h2, h3⟩ := h
-  obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, book, -⟩ := (fill_ok h).parts
-  have none_ : a.2.debt = 0 ∧ b.2.debt = 0 := by
-    cases buys <;> simp only [Bool.false_eq_true, ↓reduceIte] at h2 h3 <;> subst h2 <;> subst h3 <;> exact ⟨rfl, rfl⟩
-  obtain ⟨c, hc, -⟩ := CreditSafe.credit_after book (by
-    rw [none_.1, none_.2, z]
-    cases buys <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega) u
-  exact ⟨c, hc⟩
-
 /-- **Nobody is blocked.** If a position can be taken over (`can`) and is worth at least one contract, then asking for
     an amount that `taken` accepts succeeds, whatever the size of the position. Everything needed is always accepted
     (`taken_all`). The taker `q` has nothing in this market yet, full
@@ -409,9 +392,7 @@ theorem nobody_is_blocked {t : Terms} {feeBps asks gains other k : UInt64} {m : 
   dsimp only at l am ai
   rw [z] at l am ai
   have fullNat := congrArg UInt64.toNat full
-  have h11 : ∃ credit, (Impl.Settle.credit t.toTerms m'.pool (topUp q2 y').2.unpaid).eval = .ok credit :=
-    credit_runs h8 (by dsimp only; rw [z]; omega) _
-  obtain ⟨credit, h11⟩ := h11
+  obtain ⟨credit, h11, _⟩ := CreditSafe.credit_works t.toTerms m'.pool (topUp q2 y').2.unpaid
   have h9 : (canCarry (topUp q2 y').1 (Impl.Settle.plus other credit)).eval = .ok () := by
     have o1 := sub_toNat (a := y'.mm) (b := y'.lock) (by omega)
     have o2 := least_toNat (y'.mm - y'.lock) q2.free

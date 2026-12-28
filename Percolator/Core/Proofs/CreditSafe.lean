@@ -43,12 +43,29 @@ theorem book_funds {t : Terms} {k : UInt64} {p p' : Pool} {x x' : Trader} {debt 
   obtain ⟨got, lost, owed, -, -, -, -, -, h4, -, -⟩ := settle_split h1
   exact Nat.le_trans (collect_funds (p := { p with owed }) h4) (collect_funds h2)
 
+theorem collect_cash {p p' : Pool} {money : UInt64} (h : (collect p money).eval = .ok p') :
+    p.cash.toNat ≤ p'.cash.toNat := by
+  simp only [collect, Scalar.eval_ok_bind, Scalar.eval_ok_pure] at h
+  obtain ⟨_, _, cash, added, rfl⟩ := h
+  have value := (checkedAdd_exact added).2.2
+  change p.cash.toNat ≤ cash.toNat
+  omega
+
+theorem book_cash {k : UInt64} {p p' : Pool} {x x' : Trader} {debt : UInt64}
+    (h : (book k p x).eval = .ok (p', x', debt)) : p.cash.toNat ≤ p'.cash.toNat := by
+  simp only [book, Scalar.eval_ok_bind, Scalar.eval_ok_pure] at h
+  obtain ⟨⟨p1, x1, d⟩, h1, p2, h2, h⟩ := h
+  simp only [Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl, rfl⟩ := h
+  obtain ⟨got, lost, owed, -, -, -, -, -, h4, -, -⟩ := settle_split h1
+  exact Nat.le_trans (collect_cash (p := { p with owed }) h4) (collect_cash h2)
+
 /-- Both gains are paid into the cash, or the pool and both traders stay as they are. -/
 theorem payBoth_cases {t : Terms} {p p' : Pool} {a b a' b' : Trader}
     (h : (payBoth t p a b).eval = .ok (p', a', b')) :
     (a'.unpaid = 0 ∧ b'.unpaid = 0 ∧ a'.cash.toNat = a.cash.toNat + a.unpaid.toNat ∧
       b'.cash.toNat = b.cash.toNat + b.unpaid.toNat) ∨
-    (a' = a ∧ b' = b ∧ p'.owed = p.owed ∧ fundsNat t p ≤ fundsNat t p') := by
+    (a' = a ∧ b' = b ∧ p'.owed = p.owed ∧ p.cash.toNat ≤ p'.cash.toNat) := by
   simp only [payBoth, Scalar.eval_ok_bind, Scalar.eval_ok_pure] at h
   obtain ⟨gains, h1, ⟨q, x⟩, h2, cashA, h3, cashB, h4, h⟩ := h
   obtain ⟨limit, funds, paid, -, -, l3, -, -, l6, l7⟩ := (payGains_iff ..).mp h2
@@ -74,7 +91,7 @@ theorem payBoth_cases {t : Terms} {p p' : Pool} {a b a' b' : Trader}
     rw [none, UInt64.sub_zero]
     have z : least 0 p.cash = 0 := least_zero _
     refine .inr ⟨by simp, by simp, by simp [pays], ?_⟩
-    simp [fundsNat, pays, z]
+    simp [pays, z]
 
 /-- The whole booking. `a₁` and `b₁` are the two traders settled but not paid. -/
 theorem bookBoth_credit {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : Trader} {debtA debtB : UInt64}
@@ -82,7 +99,7 @@ theorem bookBoth_credit {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : 
     (book kA p a).eval = .ok (p1, a1, debtA) ∧ (book kB p1 b).eval = .ok (p2, b1, debtB) ∧
     ((a'.unpaid = 0 ∧ b'.unpaid = 0 ∧ a'.cash.toNat = a1.cash.toNat + a1.unpaid.toNat ∧
       b'.cash.toNat = b1.cash.toNat + b1.unpaid.toNat) ∨
-    (a' = a1 ∧ b' = b1 ∧ p'.owed = p2.owed ∧ fundsNat t p ≤ fundsNat t p')) := by
+    (a' = a1 ∧ b' = b1 ∧ p'.owed = p2.owed ∧ p.cash.toNat ≤ p'.cash.toNat)) := by
   simp only [bookBoth, Scalar.eval_ok_bind, Scalar.eval_ok_pure] at h
   obtain ⟨⟨p1, a1, dA⟩, h1, ⟨p2, b1, dB⟩, h2, ⟨p3, a2, b2⟩, h3, h⟩ := h
   simp only [Prod.mk.injEq] at h
@@ -90,7 +107,7 @@ theorem bookBoth_credit {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : 
   refine ⟨p1, p2, a1, b1, h1, h2, ?_⟩
   rcases payBoth_cases h3 with paid | ⟨ea, eb, eo, more⟩
   · exact .inl paid
-  · exact .inr ⟨ea, eb, eo, Nat.le_trans (book_funds h1) (Nat.le_trans (book_funds h2) more)⟩
+  · exact .inr ⟨ea, eb, eo, Nat.le_trans (book_cash h1) (Nat.le_trans (book_cash h2) more)⟩
 
 /-- Booking changes what the market owes by exactly the change of the trader's unpaid gain. -/
 theorem book_owed {k : UInt64} {p p' : Pool} {x x' : Trader} {debt : UInt64}
@@ -131,17 +148,17 @@ theorem credit_before {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : Tr
     (ha : a.unpaid.toNat + b.unpaid.toNat ≤ p.owed.toNat) : ∃ p1 p2 a1 b1,
     (book kA p a).eval = .ok (p1, a1, debtA) ∧ (book kB p1 b).eval = .ok (p2, b1, debtB) ∧
     let owed := p.owed.toNat - a.unpaid.toNat - b.unpaid.toNat + a1.unpaid.toNat + b1.unpaid.toNat
-    shareNat (fundsNat t p) a1.unpaid.toNat owed + a1.cash.toNat ≤
-      shareNat (fundsNat t p') a'.unpaid.toNat p'.owed.toNat + a'.cash.toNat ∧
-    shareNat (fundsNat t p) b1.unpaid.toNat owed + b1.cash.toNat ≤
-      shareNat (fundsNat t p') b'.unpaid.toNat p'.owed.toNat + b'.cash.toNat ∧
+    shareNat p.cash.toNat a1.unpaid.toNat owed + a1.cash.toNat ≤
+      shareNat p'.cash.toNat a'.unpaid.toNat p'.owed.toNat + a'.cash.toNat ∧
+    shareNat p.cash.toNat b1.unpaid.toNat owed + b1.cash.toNat ≤
+      shareNat p'.cash.toNat b'.unpaid.toNat p'.owed.toNat + b'.cash.toNat ∧
     a1.cash.toNat ≤ a'.cash.toNat ∧ b1.cash.toNat ≤ b'.cash.toNat := by
   obtain ⟨p1, p2, a1, b1, h1, h2, cases_⟩ := bookBoth_credit h
   refine ⟨p1, p2, a1, b1, h1, h2, ?_⟩
   intro owed
   rcases cases_ with ⟨-, -, ca, cb⟩ | ⟨rfl, rfl, eo, more⟩
-  · have := shareNat_le (fundsNat t p) a1.unpaid.toNat owed
-    have := shareNat_le (fundsNat t p) b1.unpaid.toNat owed
+  · have := shareNat_le p.cash.toNat a1.unpaid.toNat owed
+    have := shareNat_le p.cash.toNat b1.unpaid.toNat owed
     exact ⟨by omega, by omega, by omega, by omega⟩
   · have o1 := book_owed h1
     have o2 := book_owed h2
@@ -153,7 +170,7 @@ theorem credit_before {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : Tr
     exact ⟨Nat.add_le_add_right (shareNat_mono more _ _) _, Nat.add_le_add_right (shareNat_mono more _ _) _,
       Nat.le_refl _, Nat.le_refl _⟩
 
-/-! ### The money in the pool stays countable, so the credit can be computed -/
+/-! ### The funds available to pay winners after booking -/
 
 theorem book_money {k : UInt64} {p p' : Pool} {x x' : Trader} {debt : UInt64}
     (h : (book k p x).eval = .ok (p', x', debt)) :
@@ -220,56 +237,39 @@ theorem funds_after {inPart : Bool} {t : Impl.Settle.Terms} {p p' : Pool} {x x' 
 
 
 /-- `Settle.credit` works and is the share of the gain. -/
-theorem credit_works {t : Impl.Settle.Terms} {p : Pool} {money u : UInt64}
-    (h : (poolFunds t p).eval = .ok money) (hm : money.toNat = fundsNat t p) :
+theorem credit_works (t : Terms) (p : Pool) (u : UInt64) :
     ∃ c, (credit t p u).eval = .ok c ∧
-      c.toNat = if t.active then shareNat (fundsNat t p) u.toNat p.owed.toNat else 0 := by
-  simp only [credit, Scalar.eval_ok_bind]
+      c.toNat = if t.active then shareNat p.cash.toNat u.toNat p.owed.toNat else 0 := by
+  unfold credit
+  rw [Scalar.eval_ite]
   by_cases off : (!t.active || decide (p.owed = 0)) = true
-  · refine ⟨0, ⟨money, h, by rw [Scalar.eval_ite, off]; rfl⟩, ?_⟩
+  · refine ⟨0, by rw [ite_eq_left off]; rfl, ?_⟩
     rw [Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at off
     rcases off with off | off
     · rw [off]
       rfl
     · rw [off]
       simp [shareNat]
-  · rw [Bool.not_eq_true, Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_false_iff_not] at off
+  · rw [ite_eq_right off]
+    rw [Bool.not_eq_true, Bool.or_eq_false_iff, Bool.not_eq_false', decide_eq_false_iff_not] at off
     have hd : 0 < p.owed.toNat := Nat.pos_of_ne_zero fun e => off.2 (UInt64.toNat_inj.mp e)
-    obtain ⟨q, hq⟩ := shareDown_works u (least money p.owed) hd
+    obtain ⟨q, hq⟩ := shareDown_works u (least p.cash p.owed) hd
     have e := shareDown_ok hd hq
-    rw [least_toNat, hm] at e
-    have le := shareNat_le (fundsNat t p) u.toNat p.owed.toNat
+    rw [least_toNat] at e
+    have le := shareNat_le p.cash.toNat u.toNat p.owed.toNat
     have := u.toNat_lt
+    refine ⟨q, hq, ?_⟩
+    rw [ite_eq_left off.1]
     unfold shareNat at le ⊢
-    refine ⟨q, ⟨money, h, ?_⟩, ?_⟩
-    · rw [Scalar.eval_ite, off.1]
-      simp only [Bool.not_true, Bool.false_or, decide_eq_true_eq, off.2, ite_false]
-      exact hq
-    · rw [off.1, ite_eq_left rfl]
-      omega
-
-/-- After the whole booking the credit of any gain can be computed, and it is the share. -/
-theorem credit_after {t : Terms} {kA kB : UInt64} {p p' : Pool} {a b a' b' : Trader} {debtA debtB : UInt64}
-    (h : (bookBoth t kA kB p a b).eval = .ok (p', a', b', debtA, debtB))
-    (money : p.insurance.toNat + p.cash.toNat + a.cash.toNat + debtA.toNat + b.cash.toNat + debtB.toNat < 2 ^ 64)
-    (u : UInt64) : ∃ c, (credit t p' u).eval = .ok c ∧
-    c.toNat = if t.active then shareNat (fundsNat t p') u.toNat p'.owed.toNat else 0 := by
-  obtain ⟨p1, p2, p3, a1, b1, h1, h2, h3, h4⟩ := bookBoth_ok h
-  have m1 := book_money h1
-  have m2 := book_money h2
-  have less (q q' : Pool) (x x' : Trader) (h : (payGains false t q x).eval = .ok (q', x')) :
-      q'.insurance.toNat + q'.cash.toNat ≤ q.insurance.toNat + q.cash.toNat := by
-    obtain ⟨_, _, paid, -, -, -, hi, -, -, e⟩ := (payGains_iff ..).mp h
-    simp only [Prod.mk.injEq] at e
-    obtain ⟨rfl, -⟩ := e
-    have m := least_toNat paid q.cash
-    have s1 := sub_toNat (a := paid) (b := least paid q.cash) (by omega)
-    have s2 := sub_toNat (a := q.cash) (b := least paid q.cash) (by omega)
-    have s3 := sub_toNat (a := q.insurance) (b := paid - least paid q.cash) (by omega)
-    dsimp only [pays]
     omega
-  have m3 := less _ _ _ _ h3
-  obtain ⟨f, hf, fv⟩ := funds_after h4 (by omega)
-  exact credit_works hf fv
+
+theorem credit_eq {t : Terms} {p : Pool} {u c : UInt64} (h : (credit t p u).eval = .ok c) :
+    c.toNat = if t.active then shareNat p.cash.toNat u.toNat p.owed.toNat else 0 := by
+  obtain ⟨v, ok, value⟩ := credit_works t p u
+  exact Except.ok.inj (ok.symm.trans h) ▸ value
+
+/-- Changing insurance or its outstanding loans leaves the executable margin-credit calculation unchanged. -/
+theorem credit_independent_of_insurance (t : Terms) (p : Pool) (insurance lent gain : UInt64) :
+    credit t { p with insurance, lent } gain = credit t p gain := rfl
 
 end Percolator.Core.Proofs.CreditSafe

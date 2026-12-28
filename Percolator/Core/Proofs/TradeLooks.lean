@@ -67,19 +67,12 @@ theorem funds_works : ∃ funds, (Impl.Settle.poolFunds (lends d) (bookOf (Rec.M
     (Rec.Market.readBytes d).status == STATUS_ACTIVE⟩) (p := (bookOf (Rec.Market.readBytes d)).pool) lend money
   exact ⟨v, ok, is⟩
 
-/-- The credit of a gain can be computed. -/
-theorem credit_ok (u : UInt64) : ∃ v, (creditOf (marketAsk.eval d) u).eval = .ok v := by
-  obtain ⟨funds, ok, -⟩ := funds_works limits money
-  have lend := (limits_of limits).bps.2.2
-  obtain ⟨v, is, -⟩ := CreditSafe.credit_works (t := lends d) (p := (bookOf (Rec.Market.readBytes d)).pool) (u := u) ok
-    (by
-      obtain ⟨w, ok', is⟩ := poolFunds_works (t := lends d) (p := (bookOf (Rec.Market.readBytes d)).pool)
-        (by rw [lends_is]; exact lend) money
-      cases ok.symm.trans ok'
-      exact is)
-  exact ⟨v, is⟩
-
 omit limits money
+
+/-- The credit of a gain can be computed for every market record. -/
+theorem credit_ok (data : ByteArray) (u : UInt64) : ∃ v, (creditOf (marketAsk.eval data) u).eval = .ok v := by
+  obtain ⟨v, is, _⟩ := CreditSafe.credit_works (lends data) (bookOf (Rec.Market.readBytes data)).pool u
+  exact ⟨v, is⟩
 
 /-! ### The positions -/
 

@@ -74,18 +74,17 @@ theorem deal_works {f : Offer} (r : Reducing f)
       fill_reduces (slot := slot) limits some high la un ha hb ow legs mo
     rw [price, diff_mark] at redA redB
     rw [Int.neg_zero] at redB
-    obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, book, -⟩ := (Proofs.TradeFill.fill_ok whole).parts
-    have dA := redA.debt
-    have dB := redB.debt
-    have counted := CreditSafe.credit_after book (by dsimp only; omega)
+    have counted := CreditSafe.credit_works t.toTerms m'.pool
     obtain ⟨ca, hca, -⟩ := counted a'.unpaid
     obtain ⟨cb, hcb, -⟩ := counted b'.unpaid
     have zero (v : UInt64) (h : v.toNat = 0) : v = 0 := UInt64.toNat_inj.mp h
     have need (w : Bool) : (w && decide ((0 : Int) < 0)) = false := Bool.and_false _
+    have dA := redA.debt
+    have dB := redB.debt
     have fA := redA.freed
     have fB := redB.freed
-    have lowA := Proofs.TradeCredit.credit_le whole ow (by omega) (.inl rfl) hca
-    have lowB := Proofs.TradeCredit.credit_le whole ow (by omega) (.inr rfl) hcb
+    have lowA := Proofs.TradeCredit.credit_le whole ow (.inl rfl) hca
+    have lowB := Proofs.TradeCredit.credit_le whole ow (.inr rfl) hcb
     exact ⟨m', a', ta, b', tb, ca, cb, whole, hca, hcb, lowA, lowB,
       ⟨redA.mm.2, redA.im.2, zero _ redA.money.1, zero _ redA.money.2, redA.need.trans (need _), by omega⟩,
       ⟨redB.mm.2, redB.im.2, zero _ redB.money.1, zero _ redB.money.2, redB.need.trans (need _), by omega⟩⟩

@@ -193,15 +193,10 @@ theorem fresh_held {c : Chain} {pid dex p : Pubkey} (sane : Sane c pid dex) (isP
   exact TradeLooks.upToDate_of limits found.1 found.2
 
 /-- The credit of the gain in a passed market can be computed, and it is `creditIn`. -/
-theorem look_credit {c : Chain} {pid dex : Pubkey} (sane : Sane c pid dex) {e : TrailEntry}
-    (acct : e.acct = c.acctOrEmpty e.key) (isM : MarketOf c pid dex e.key)
-    (money : (marketAt c e.key).insurance.toNat + (marketAt c e.key).realizedPool.toNat < 2 ^ 64) (d : ByteArray) :
+theorem look_credit (e : TrailEntry) (d : ByteArray) :
     ∃ t, (creditOf (marketAsk.eval e.acct.data) (held d (idAt e)).unpaid).eval = .ok t ∧
       t.toNat = creditIn d e := by
-  have limits := (sane.2.2.1 _ isM).1
-  have m : marketAt c e.key = Rec.Market.readBytes e.acct.data := by rw [acct]; rfl
-  rw [m] at limits money
-  obtain ⟨t, ok⟩ := TradeLooks.credit_ok limits money (held d (idAt e)).unpaid
+  obtain ⟨t, ok⟩ := TradeLooks.credit_ok e.acct.data (held d (idAt e)).unpaid
   exact ⟨t, ok, TradeLook.credit_ok ok⟩
 
 /-! ### The money of the passed markets -/
@@ -242,11 +237,7 @@ theorem credit_le {c : Chain} {pid dex p : Pubkey} (sane : Sane c pid dex) (isP 
       exact PortfolioMoney.le_sum (f := fun l : Rec.Leg => l.posPnl.toNat)
         (List.mem_filter.mpr ⟨mine, decide_eq_true at_⟩)
     · exact Nat.zero_le _
-  have bound : Positions.funds (marketAt c e.key) ≤
-      (marketAt c e.key).insurance.toNat + (marketAt c e.key).realizedPool.toNat := by
-    unfold Positions.funds
-    omega
-  refine Nat.le_trans ?_ bound
+  refine Nat.le_trans ?_ (Nat.le_add_left (marketAt c e.key).realizedPool.toNat _)
   unfold share
   split
   · exact Nat.div_le_of_le_mul (Nat.mul_le_mul gain (Nat.min_le_left ..))

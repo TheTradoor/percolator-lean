@@ -263,10 +263,6 @@ theorem before_ok (g : Ready23 t vault) (count : 7 ≤ t.metas.length) :
     obtain ⟨e, mem, rfl⟩ := List.mem_map.mp hk
     exact (each e mem).market
   rw [← keys, List.map_map] at money
-  have one (e : TrailEntry) (mem : e ∈ (seen t count).rest) :
-      (marketAt t.c e.key).insurance.toNat + (marketAt t.c e.key).realizedPool.toNat < 2 ^ 64 :=
-    Nat.lt_of_le_of_lt (PortfolioMoney.le_sum (f := fun e : TrailEntry =>
-      (marketAt t.c e.key).insurance.toNat + (marketAt t.c e.key).realizedPool.toNat) mem) money
   have fits (p : Pubkey) (isP : PortfolioOf t.c t.pid t.dex.key p)
       (L : Listed call (t.c.acctOrEmpty p).data (seen t count).rest) :
       BeforeWorks.credits call (seen t count) (t.c.acctOrEmpty p).data (seen t count).rest.zipIdx < 2 ^ 64 := by
@@ -356,9 +352,9 @@ theorem before_ok (g : Ready23 t vault) (count : 7 ≤ t.metas.length) :
         rw [none]
         rfl
       have upA := up _ isA A c.read.capT (by rw [readIs, capT]) g.taker (untraded e i mem no)
-      obtain ⟨x, okX, isX⟩ := BeforeWorks.look_credit g.sane f.acct f.market (one e inRest)
+      obtain ⟨x, okX, isX⟩ := BeforeWorks.look_credit e
         (t.c.acctOrEmpty t.taker.key).data
-      obtain ⟨y, okY, isY⟩ := BeforeWorks.look_credit g.sane f.acct f.market (one e inRest)
+      obtain ⟨y, okY, isY⟩ := BeforeWorks.look_credit e
         (t.c.acctOrEmpty t.maker.key).data
       have fit := room no
       have addX : c.state.credT.toNat + x.toNat < 2 ^ 64 := by rw [isX]; exact fit.1

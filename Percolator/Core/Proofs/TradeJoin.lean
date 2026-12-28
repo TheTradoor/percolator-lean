@@ -409,7 +409,7 @@ theorem credit_fits {vault : Pubkey} (sane : Sane c pid dex) (backed : VaultCove
       (marketAt c l.market).totalPosPnl.toNat ≤ owedBy c pid dex l.market := by
     have isM := (each l m).1
     rw [Booked.owedBy_market isM, ite_eq_left rfl]
-    unfold share funds
+    unfold share
     split
     · refine Nat.le_trans (Nat.div_le_of_le_mul (Nat.mul_le_mul_right _ (PortfolioMoney.held sane isP m).1)) ?_
       omega

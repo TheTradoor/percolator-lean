@@ -157,7 +157,7 @@ theorem Ready.looks {f : TrailEntry} {k : Nat} (mem : (f, k) ∈ (inp c ms sg ix
   have Q := (read_is R.sane R.loser acct 1 foundQ).1
   have upP := TradeLooks.upToDate_works R.sane R.taker isM R.upToDate.2 capT
   have upQ := TradeLooks.upToDate_works R.sane R.loser isM R.upToDate.1 capL
-  obtain ⟨credit, creditIs⟩ := TradeLooks.credit_ok (R.sane.limits _ isM) (R.money count isM)
+  obtain ⟨credit, creditIs⟩ := TradeLooks.credit_ok (c.acctOrEmpty f.key).data
     (TradeDone.read c ((inp c ms sg ix pid count).key 2) f.key).unpaid
   have looks : ∃ s, (asks.look b.state b.read (call.legOf (inp c ms sg ix pid count) k)
       (Impl.TradeRecords.marketAsk.eval f.acct.data)

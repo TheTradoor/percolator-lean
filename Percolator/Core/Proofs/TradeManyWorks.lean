@@ -84,11 +84,9 @@ theorem deal_works {f : Offer} (ok : f.Allowed)
     dsimp only [buyerShare, sellerShare] at moves
     obtain ⟨m', a', ta, b', tb, whole, redA, redB, eA, eB, -⟩ := fill_works limits allowed sums _ _ rfl rfl (by omega)
       (by unfold costA; omega) (by unfold costB; omega) (by omega)
-    have dA := redA.debt
-    have dB := redB.debt
-    obtain ⟨_, _, ca, cb, rfl, rfl, hca, hcb, cA, cB⟩ := fill_credit whole sums.owed (by omega)
-    have low := Proofs.TradeCredit.credit_le whole sums.owed (by omega) (.inr rfl) hcb
-    have low' := Proofs.TradeCredit.credit_le whole sums.owed (by omega) (.inl rfl) hca
+    obtain ⟨_, _, ca, cb, rfl, rfl, hca, hcb, cA, cB⟩ := fill_credit whole sums.owed
+    have low := Proofs.TradeCredit.credit_le whole sums.owed (.inr rfl) hcb
+    have low' := Proofs.TradeCredit.credit_le whole sums.owed (.inl rfl) hca
     refine ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, ⟨m', b', a', tb, ta⟩, cb, ca, ?_, ?_, ?_, ⟨hcb, cB⟩, ⟨hca, cA⟩, low, low'⟩
     · simp only [Offer.run, TradeFill.fillTaker_eq, Bool.false_eq_true, ite_false, Scalar.eval_ok_bind,
         Scalar.eval_ok_pure]
@@ -100,11 +98,9 @@ theorem deal_works {f : Offer} (ok : f.Allowed)
     dsimp only [buyerShare, sellerShare] at moves
     obtain ⟨m', a', ta, b', tb, whole, redA, redB, eA, eB, -⟩ := fill_works limits allowed sums _ _ rfl rfl (by omega)
       (by unfold costA; omega) (by unfold costB; omega) (by omega)
-    have dA := redA.debt
-    have dB := redB.debt
-    obtain ⟨_, _, ca, cb, rfl, rfl, hca, hcb, cA, cB⟩ := fill_credit whole sums.owed (by omega)
-    have low := Proofs.TradeCredit.credit_le whole sums.owed (by omega) (.inl rfl) hca
-    have low' := Proofs.TradeCredit.credit_le whole sums.owed (by omega) (.inr rfl) hcb
+    obtain ⟨_, _, ca, cb, rfl, rfl, hca, hcb, cA, cB⟩ := fill_credit whole sums.owed
+    have low := Proofs.TradeCredit.credit_le whole sums.owed (.inl rfl) hca
+    have low' := Proofs.TradeCredit.credit_le whole sums.owed (.inr rfl) hcb
     refine ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩, ⟨m', a', b', ta, tb⟩, ca, cb, ?_, ?_, ?_, ⟨hca, cA⟩, ⟨hcb, cB⟩, low, low'⟩
     · simp only [Offer.run, TradeFill.fillTaker_eq, ite_true, Scalar.eval_ok_bind, Scalar.eval_ok_pure]
       exact ⟨_, ⟨_, whole, rfl⟩, rfl⟩
@@ -113,7 +109,7 @@ theorem deal_works {f : Offer} (ok : f.Allowed)
 
 /-- **A trade over up to 8 markets is never refused** if every market allows its fill, both traders can pay for all
     fills together, and all money with the price differences and the fees fits in 64 bits. Unpaid gains count towards
-    initial margins as far as their market can pay them before the trade. -/
+    initial margins in proportion to the cash collected from losses before the trade. -/
 theorem trade_works {youngTaker youngLp : Bool} {otherTaker otherLp : UInt64} {p q : Purse} {l : List Offer}
     (few : l.length ≤ 8) (allowed : ∀ f ∈ l, f.Allowed)
     (taker : CanPay p (l.map (·.deal.taker)) youngTaker otherTaker)

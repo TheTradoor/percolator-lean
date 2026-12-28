@@ -551,12 +551,10 @@ theorem reduces {t : Terms} {youngA youngB : Bool} {otherA otherB : UInt64} {o :
   have fB := redB.freed
   have gA := redA.money.1
   have gB := redB.money.1
-  -- the credit can be computed: the pool's money stays countable
-  obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, book, -⟩ := (Proofs.TradeFill.fill_ok whole).parts
   have lockA := partsA.parts.1
   have lockB := partsB.parts.1
   have most' : ta.debt.toNat ≤ p.free.toNat ∧ tb.debt.toNat ≤ q.free.toNat := by omega
-  have counted := CreditSafe.credit_after book (by dsimp only; omega)
+  have counted := CreditSafe.credit_works t.toTerms m'.pool
   obtain ⟨ca, hca, -⟩ := counted a'.unpaid
   obtain ⟨cb, hcb, -⟩ := counted b'.unpaid
   obtain ⟨p1, p2, j1, j2, j3⟩ := purse_works (credit := Impl.Settle.plus otherA ca) partsA redA canA (by omega) payA

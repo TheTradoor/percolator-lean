@@ -115,14 +115,14 @@ theorem shares_le (a owed : Nat) : ∀ gains : List Nat,
     exact Nat.add_le_add (Nat.div_mul_le_self _ _) (shares_le a owed xs)
 
 theorem share_sum (m : Rec.Market) (gains : List Nat) (le : gains.sum ≤ m.totalPosPnl.toNat) :
-    (gains.map fun g => share m g m.totalPosPnl.toNat).sum ≤ funds m := by
+    (gains.map fun g => share m g m.totalPosPnl.toNat).sum ≤ m.realizedPool.toNat := by
   unfold share
   split
   · generalize m.totalPosPnl.toNat = owed at le ⊢
     by_cases zero : owed = 0
     · subst zero
       simp only [Nat.mul_zero, Nat.div_zero, List.map_const', List.sum_replicate_nat, Nat.zero_le]
-    refine Nat.le_trans ?_ (Nat.min_le_left (funds m) owed)
+    refine Nat.le_trans ?_ (Nat.min_le_left m.realizedPool.toNat owed)
     refine Nat.le_of_mul_le_mul_right ?_ (Nat.pos_of_ne_zero zero)
     refine Nat.le_trans (shares_le _ owed gains) ?_
     rw [Nat.mul_comm (min _ _)]
