@@ -243,10 +243,10 @@ def Sentences (d : Deal) (written : List Pubkey) : Prop :=
 /-! ### The credit that opening may count -/
 
 /-- 19. **At any one moment the credit is there**: the credits of all portfolios in one market add up to at most what
-the market can pay. (Over time it is not reserved, see `credit`.) -/
+the market has collected in its realized pool. (Over time it is not reserved, see `credit`.) -/
 def CreditIsThere : Prop := ∀ c pid dex k, Sane c pid dex → MarketOf c pid dex k →
   ∀ ps : List Pubkey, ps.Nodup → (∀ p ∈ ps, PortfolioOf c pid dex p) →
   (ps.map fun p => ((legsIn c p k).map fun l =>
-    share (marketAt c k) l.posPnl.toNat (marketAt c k).totalPosPnl.toNat).sum).sum ≤ funds (marketAt c k)
+    share (marketAt c k) l.posPnl.toNat (marketAt c k).totalPosPnl.toNat).sum).sum ≤ (marketAt c k).realizedPool.toNat
 
 end Percolator.Core.Audit.TradeText

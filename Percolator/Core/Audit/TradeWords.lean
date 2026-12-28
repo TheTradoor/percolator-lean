@@ -23,10 +23,10 @@ def unpaid (c : Chain) (p k : Pubkey) : Int := ((legsIn c p k).map (·.posPnl.to
 /-- Settled money: cash and all gains that are booked but not paid. -/
 def equity (c : Chain) (p : Pubkey) : Int := cash c p + ((positions c p).map (·.posPnl.toNat)).sum
 
-/-- The part of a gain that its market has money for now: of everything that it owes (`totalPosPnl`) it can pay
-    `funds`, and each gain counts in that share. A market that is not active counts nothing. -/
+/-- An unpaid gain's share of the cash already collected from losses. Insurance may still be withdrawn.
+    A market that is not active counts nothing. -/
 def share (m : Rec.Market) (gain owed : Nat) : Nat :=
-  if m.status = STATUS_ACTIVE then gain * min (funds m) owed / owed else 0
+  if m.status = STATUS_ACTIVE then gain * min m.realizedPool.toNat owed / owed else 0
 /-- **Credit**: what the unpaid gains of `p` count towards the initial margins, over all of `p`'s positions.
     Unlike a takeover, which counts gains only at a young price, this counts a gain at an old price too, also of a
     position that is closed: the gain is booked, and only money that is in the market now is counted.

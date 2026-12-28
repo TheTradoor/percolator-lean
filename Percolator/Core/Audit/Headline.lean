@@ -28,7 +28,7 @@ what a loser cannot. Anybody may open a market; it is as good as the capital beh
    Otherwise an active market pays what its pool holds beyond what it owes everybody else:
        my gain - (totalPosPnl - realizedPool), or nothing if that is not above 0
    What is not paid stays booked for me (`PortfolioText.GainsPaidOrKept`). Until it is paid it counts as credit for
-   opening, up to what its market can pay now, and never for a withdrawal.
+   opening in proportion to the cash in the market's realized pool. It cannot be withdrawn.
 2. ISOLATION. A market pays only out of its own money. When a loser cannot pay, its buffer pays; when that is empty,
    it winds down. A portfolio with no position in it is not touched.
 3. PERMISSIONLESS. Anybody can create a market, whatever markets exist already (`CreateMarket.Works`: the call succeeds
