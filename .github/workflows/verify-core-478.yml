@@ -1,0 +1,56 @@
+name: Verify Core admission at d0ba6efa
+on:
+  push:
+    paths: ['.github/workflows/verify-core-478.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'TheTradoor/percolator-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    env:
+      ENGINE: d0ba6efadc8809f53282e02a5a0b1b73039f3c24
+      COMPILER: 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+      CERTIFY_JOBS: '1'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Fetch pinned engine
+        run: |
+          git init .
+          git fetch --depth=1 https://github.com/aeyakovenko/percolator-lean.git "$ENGINE"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$ENGINE"
+      - name: Install pinned Lean toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          cargo --version
+      - name: Build programs and audit source proofs
+        run: |
+          # Use the pinned upstream build through its artifact check. Run only the three selected tests below.
+          test "$(tail -n 1 scripts/build-and-test.sh)" = 'cargo test --manifest-path svm-runner/Cargo.toml --release'
+          sed '$d' scripts/build-and-test.sh | bash
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = "$COMPILER"
+      - name: Verify Core ELF
+        run: |
+          test "$(stat -c %s build/percolator.so)" = 255376
+          echo 'c2efd61446b5f6038040cef21a7a02484921b933381fbf16607c9bc52b094efe  build/percolator.so' | sha256sum --check
+          sha256sum build/percolator.so
+      - name: Check signed trade, matcher trade and takeover
+        run: |
+          for test_name in \
+            core_trade_tests::an_unpaid_gain_opens_a_position \
+            core_matcher_tests::eight_markets_with_one_signature \
+            core_takeover_tests::who_may_take_over; do
+            log="$RUNNER_TEMP/$test_name.log"
+            cargo test --locked --release --lib --manifest-path svm-runner/Cargo.toml "$test_name" -- --exact --test-threads=1 | tee "$log"
+            grep -Fx "test $test_name ... ok" "$log"
+            grep -F 'test result: ok. 1 passed; 0 failed;' "$log"
+          done
