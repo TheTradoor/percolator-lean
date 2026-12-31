@@ -1,0 +1,41 @@
+name: Check kernel proof for Core at d0ba6efa
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  core:
+    if: github.repository == 'TheTradoor/percolator-lean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    env:
+      ENGINE: d0ba6efadc8809f53282e02a5a0b1b73039f3c24
+      COMPILER: 8393f43f591e5caf7a0b4e68725d0d231bc7bc44
+      DIGEST: c2efd61446b5f6038040cef21a7a02484921b933381fbf16607c9bc52b094efe
+    steps:
+      - name: Fetch pinned sources and toolchain
+        run: |
+          git init .
+          git fetch --depth=1 https://github.com/aeyakovenko/percolator-lean.git "$ENGINE"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$ENGINE"
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          lean --version
+          python3 -B scripts/check_certified_artifacts.py --no-build-dir
+      - name: Build the pinned compiler and Core entry
+        run: |
+          lake build lean-svm:lean-svm Percolator.Core.Program
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = "$COMPILER"
+      - name: Check the Core certificate and ELF hash
+        timeout-minutes: 210
+        run: |
+          set -euo pipefail
+          awk '/MemTotal:|MemAvailable:/ {print}' /proc/meminfo
+          df -h .
+          /usr/bin/time -v timeout --kill-after=60s 200m lake env .lake/packages/lean-svm/.lake/build/bin/lean-svm certify Percolator.Core.Program Percolator.Core.program --kernel-proof --jobs 1 2>&1 | tee "$RUNNER_TEMP/core-kernel.log"
+          test "$(sed -nE 's/^\.so SHA-256 *: *([0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/core-kernel.log")" = "$DIGEST"
+          grep -E '^kernel-proof PASS: [^ ]+\.certifiedElf_so ' "$RUNNER_TEMP/core-kernel.log"
